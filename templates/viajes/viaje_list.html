@@ -47,12 +47,16 @@
                         </a>
                     </td>
                     <td>
-                        <a href="{% url 'viajes:viaje_update' viaje.pk %}" class="btn btn-sm btn-action btn-edit" title="Editar">
-                            <i class="fas fa-edit"></i>
-                        </a>
-                        <a href="{% url 'viajes:viaje_delete' viaje.pk %}" class="btn btn-sm btn-action btn-delete" title="Eliminar">
-                            <i class="fas fa-trash"></i>
-                        </a>
+                        {% if user.is_superuser or user.groups.all|length == 0 or user.groups.all.0.name == 'Admin' %}
+                            <a href="{% url 'viajes:viaje_update' viaje.pk %}" class="btn btn-sm btn-action btn-edit" title="Editar">
+                                <i class="fas fa-edit"></i>
+                            </a>
+                            <a href="{% url 'viajes:viaje_delete' viaje.pk %}" class="btn btn-sm btn-action btn-delete" title="Eliminar">
+                                <i class="fas fa-trash"></i>
+                            </a>
+                        {% else %}
+                            <span class="text-muted small">No editable</span>
+                        {% endif %}
                     </td>
                 </tr>
                 {% endfor %}

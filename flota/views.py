@@ -3,11 +3,17 @@ from django.views.generic import ListView, DetailView, CreateView, UpdateView, D
 from django.urls import reverse_lazy
 from django.contrib import messages
 from django.utils import timezone
-from django.http import HttpResponseRedirect
+from django.http import HttpResponseRedirect, FileResponse
+from django.utils.decorators import method_decorator
+from django.views.decorators.http import require_http_methods
+from django.db.models import Sum
+import os
 from .models import Bus, DocumentoVehiculo, Mantenimiento
 from .forms import BusForm, MantenimientoForm, DocumentoVehiculoForm
+from core.permissions import admin_required
 
 # Vistas de Buses (Proyecto Principal)
+@method_decorator(admin_required, name='dispatch')
 class BusListView(ListView):
     model = Bus
     template_name = 'flota/bus_list.html'
@@ -18,6 +24,7 @@ class BusListView(ListView):
         return Bus.objects.all().order_by('-creado_en')
 
 
+@method_decorator(admin_required, name='dispatch')
 class BusDetailView(DetailView):
     model = Bus
     template_name = 'flota/bus_detail.html'
@@ -30,9 +37,15 @@ class BusDetailView(DetailView):
         context['mantenimientos'] = bus.mantenimientos.all().order_by('-fecha_mantenimiento')
         context['documentos'] = bus.documentos.all().order_by('-fecha_vencimiento')
         context['today'] = timezone.now().date()
+        
+        # Calcular costo total de mantenimientos
+        costo_total = bus.mantenimientos.aggregate(total=Sum('costo'))['total'] or 0
+        context['costo_total_mantenimientos'] = costo_total
+        
         return context
 
 
+@method_decorator(admin_required, name='dispatch')
 class BusCreateView(CreateView):
     model = Bus
     form_class = BusForm
@@ -44,6 +57,7 @@ class BusCreateView(CreateView):
         return super().form_valid(form)
 
 
+@method_decorator(admin_required, name='dispatch')
 class BusUpdateView(UpdateView):
     model = Bus
     form_class = BusForm
@@ -55,6 +69,7 @@ class BusUpdateView(UpdateView):
         return super().form_valid(form)
 
 
+@method_decorator(admin_required, name='dispatch')
 class BusDeleteView(View):
     """
     Vista personalizada para eliminar buses con opción de reemplazo de viajes.
@@ -116,6 +131,7 @@ class BusDeleteView(View):
 
 
 # Vistas de Mantenimientos (De Patentes)
+@method_decorator(admin_required, name='dispatch')
 class MantenimientoCreateView(CreateView):
     model = Mantenimiento
     form_class = MantenimientoForm
@@ -136,6 +152,7 @@ class MantenimientoCreateView(CreateView):
         return context
 
 
+@method_decorator(admin_required, name='dispatch')
 class MantenimientoUpdateView(UpdateView):
     model = Mantenimiento
     form_class = MantenimientoForm
@@ -152,6 +169,7 @@ class MantenimientoUpdateView(UpdateView):
         return context
 
 
+@method_decorator(admin_required, name='dispatch')
 class MantenimientoDeleteView(DeleteView):
     model = Mantenimiento
     template_name = 'flota/mantenimiento_confirm_delete.html'
@@ -162,6 +180,7 @@ class MantenimientoDeleteView(DeleteView):
 
 
 # Vistas de Documentos (De Patentes)
+@method_decorator(admin_required, name='dispatch')
 class DocumentoVehiculoCreateView(CreateView):
     model = DocumentoVehiculo
     form_class = DocumentoVehiculoForm
@@ -182,6 +201,7 @@ class DocumentoVehiculoCreateView(CreateView):
         return context
 
 
+@method_decorator(admin_required, name='dispatch')
 class DocumentoVehiculoUpdateView(UpdateView):
     model = DocumentoVehiculo
     form_class = DocumentoVehiculoForm
@@ -198,6 +218,7 @@ class DocumentoVehiculoUpdateView(UpdateView):
         return context
 
 
+@method_decorator(admin_required, name='dispatch')
 class DocumentoVehiculoDeleteView(DeleteView):
     model = DocumentoVehiculo
     template_name = 'flota/documento_confirm_delete.html'
@@ -205,3 +226,32 @@ class DocumentoVehiculoDeleteView(DeleteView):
     def get_success_url(self):
         messages.success(self.request, 'Documento eliminado correctamente.')
         return reverse_lazy('flota:bus_detail', kwargs={'pk': self.object.bus.pk})
+
+
+@admin_required
+@require_http_methods(["GET"])
+def descargar_documento(request, pk):
+    """
+    Vista para descargar un documento del vehículo.
+    """
+    documento = get_object_or_404(DocumentoVehiculo, pk=pk)
+    
+    # Verificar que el documento tiene un archivo
+    if not documento.archivo:
+        messages.error(request, 'Este documento no tiene un archivo adjunto.')
+        return redirect('flota:bus_detail', pk=documento.bus.pk)
+    
+    # Obtener la ruta del archivo
+    archivo_path = documento.archivo.path
+    
+    # Verificar que el archivo existe
+    if not os.path.exists(archivo_path):
+        messages.error(request, 'El archivo no se encontró en el servidor.')
+        return redirect('flota:bus_detail', pk=documento.bus.pk)
+    
+    # Enviar el archivo para descargar
+    return FileResponse(
+        open(archivo_path, 'rb'),
+        as_attachment=True,
+        filename=os.path.basename(archivo_path)
+    )

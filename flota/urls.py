@@ -20,4 +20,5 @@ urlpatterns = [
     path('buses/<int:bus_id>/documento/crear/', views.DocumentoVehiculoCreateView.as_view(), name='documento_crear'),
     path('documento/<int:pk>/editar/', views.DocumentoVehiculoUpdateView.as_view(), name='documento_editar'),
     path('documento/<int:pk>/eliminar/', views.DocumentoVehiculoDeleteView.as_view(), name='documento_eliminar'),
+    path('documento/<int:pk>/descargar/', views.descargar_documento, name='documento_descargar'),
 ]

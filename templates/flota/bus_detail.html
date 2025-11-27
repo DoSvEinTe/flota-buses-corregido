@@ -148,6 +148,11 @@
                                     </td>
                                     <td>
                                         <div class="btn-group btn-group-sm">
+                                            {% if documento.archivo %}
+                                            <a href="{% url 'flota:documento_descargar' documento.id %}" class="btn btn-info" title="Descargar documento">
+                                                <i class="fas fa-download"></i>
+                                            </a>
+                                            {% endif %}
                                             <a href="{% url 'flota:documento_editar' documento.id %}" class="btn btn-warning">
                                                 <i class="fas fa-edit"></i>
                                             </a>
@@ -237,14 +242,6 @@
                         <i class="fas fa-edit me-2"></i>
                         Editar Bus
                     </a>
-                    <a href="{% url 'flota:documento_crear' bus.id %}" class="btn btn-info">
-                        <i class="fas fa-file-alt me-2"></i>
-                        Gestionar Documentos
-                    </a>
-                    <a href="{% url 'flota:mantenimiento_crear' bus.id %}" class="btn btn-success">
-                        <i class="fas fa-tools me-2"></i>
-                        Gestionar Mantenimientos
-                    </a>
                     <hr>
                     <a href="{% url 'flota:bus_delete' bus.pk %}" class="btn btn-danger">
                         <i class="fas fa-trash me-2"></i>
@@ -273,7 +270,7 @@
                 <div class="mb-3">
                     <small class="text-muted">Costo Total Mantenimientos</small>
                     <div class="fw-bold text-success">
-                        $0
+                        ${{ costo_total_mantenimientos|floatformat:2 }}
                     </div>
                 </div>
                 <div>

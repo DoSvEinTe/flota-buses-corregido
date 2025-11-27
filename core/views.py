@@ -2,10 +2,14 @@ from django.shortcuts import render, get_object_or_404, redirect
 from django.views.generic import ListView, DetailView, CreateView, UpdateView, DeleteView
 from django.urls import reverse_lazy
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.utils.decorators import method_decorator
 from django.forms import ModelForm
 from django import forms
 from django.utils import timezone
 from .models import Conductor, Lugar, Pasajero
+from .permissions import admin_required, usuario_or_admin_required
+import math
 
 
 class ConductorForm(ModelForm):
@@ -76,6 +80,7 @@ class PasajeroForm(ModelForm):
 
 
 # Vistas para Conductores
+@method_decorator(admin_required, name='dispatch')
 class ConductorListView(ListView):
     model = Conductor
     template_name = 'core/conductor_list.html'
@@ -86,12 +91,14 @@ class ConductorListView(ListView):
         return Conductor.objects.all().order_by('-creado_en')
 
 
+@method_decorator(admin_required, name='dispatch')
 class ConductorDetailView(DetailView):
     model = Conductor
     template_name = 'core/conductor_detail.html'
     context_object_name = 'conductor'
 
 
+@method_decorator(admin_required, name='dispatch')
 class ConductorCreateView(CreateView):
     model = Conductor
     form_class = ConductorForm
@@ -103,6 +110,7 @@ class ConductorCreateView(CreateView):
         return super().form_valid(form)
 
 
+@method_decorator(admin_required, name='dispatch')
 class ConductorUpdateView(UpdateView):
     model = Conductor
     form_class = ConductorForm
@@ -114,6 +122,7 @@ class ConductorUpdateView(UpdateView):
         return super().form_valid(form)
 
 
+@method_decorator(admin_required, name='dispatch')
 class ConductorDeleteView(DeleteView):
     model = Conductor
     template_name = 'core/conductor_confirm_delete.html'
@@ -126,6 +135,7 @@ class ConductorDeleteView(DeleteView):
 
 
 # Vistas para Lugares
+@method_decorator(usuario_or_admin_required, name='dispatch')
 class LugarListView(ListView):
     model = Lugar
     template_name = 'core/lugar_list.html'
@@ -136,12 +146,14 @@ class LugarListView(ListView):
         return Lugar.objects.all().order_by('ciudad', 'nombre')
 
 
+@method_decorator(usuario_or_admin_required, name='dispatch')
 class LugarDetailView(DetailView):
     model = Lugar
     template_name = 'core/lugar_detail.html'
     context_object_name = 'lugar'
 
 
+@method_decorator(usuario_or_admin_required, name='dispatch')
 class LugarCreateView(CreateView):
     model = Lugar
     form_class = LugarForm
@@ -153,6 +165,7 @@ class LugarCreateView(CreateView):
         return super().form_valid(form)
 
 
+@method_decorator(admin_required, name='dispatch')
 class LugarUpdateView(UpdateView):
     model = Lugar
     form_class = LugarForm
@@ -164,6 +177,7 @@ class LugarUpdateView(UpdateView):
         return super().form_valid(form)
 
 
+@method_decorator(admin_required, name='dispatch')
 class LugarDeleteView(DeleteView):
     model = Lugar
     template_name = 'core/lugar_confirm_delete.html'
@@ -176,6 +190,7 @@ class LugarDeleteView(DeleteView):
 
 
 # Vistas para Pasajeros
+@method_decorator(usuario_or_admin_required, name='dispatch')
 class PasajeroListView(ListView):
     model = Pasajero
     template_name = 'core/pasajero_list.html'
@@ -186,12 +201,14 @@ class PasajeroListView(ListView):
         return Pasajero.objects.all().order_by('-creado_en')
 
 
+@method_decorator(usuario_or_admin_required, name='dispatch')
 class PasajeroDetailView(DetailView):
     model = Pasajero
     template_name = 'core/pasajero_detail.html'
     context_object_name = 'pasajero'
 
 
+@method_decorator(usuario_or_admin_required, name='dispatch')
 class PasajeroCreateView(CreateView):
     model = Pasajero
     form_class = PasajeroForm
@@ -203,6 +220,7 @@ class PasajeroCreateView(CreateView):
         return super().form_valid(form)
 
 
+@method_decorator(admin_required, name='dispatch')
 class PasajeroUpdateView(UpdateView):
     model = Pasajero
     form_class = PasajeroForm
@@ -214,6 +232,7 @@ class PasajeroUpdateView(UpdateView):
         return super().form_valid(form)
 
 
+@method_decorator(admin_required, name='dispatch')
 class PasajeroDeleteView(DeleteView):
     model = Pasajero
     template_name = 'core/pasajero_confirm_delete.html'
@@ -225,7 +244,42 @@ class PasajeroDeleteView(DeleteView):
         return super().delete(request, *args, **kwargs)
 
 
-# Vista Home - redirige a buses por defecto
+# Vista Home - Dashboard con estadísticas
+@login_required(login_url='login')
 def home_view(request):
-    from django.shortcuts import redirect
-    return redirect('flota:bus_list')
+    from flota.models import Bus, DocumentoVehiculo
+    from viajes.models import Viaje
+    from datetime import date, timedelta
+    
+    # Obtener buses con sus placas
+    buses = Bus.objects.all()
+    
+    # Obtener documentos próximos a vencer (en los próximos 30 días)
+    hoy = date.today()
+    fecha_limite = hoy + timedelta(days=30)
+    
+    documentos_proximos_vencer = DocumentoVehiculo.objects.filter(
+        fecha_vencimiento__gte=hoy,
+        fecha_vencimiento__lte=fecha_limite,
+        estado__in=['por_vencer', 'vigente']
+    ).select_related('bus').order_by('fecha_vencimiento')[:5]  # Últimos 5
+    
+    # Documentos ya vencidos
+    documentos_vencidos = DocumentoVehiculo.objects.filter(
+        fecha_vencimiento__lt=hoy,
+        estado='vencido'
+    ).select_related('bus').order_by('-fecha_vencimiento')[:5]  # Últimos 5
+    
+    context = {
+        'total_buses': buses.count(),
+        'buses': buses,
+        'total_conductores': Conductor.objects.count(),
+        'total_lugares': Lugar.objects.count(),
+        'total_pasajeros': Pasajero.objects.count(),
+        'total_viajes': Viaje.objects.count(),
+        'documentos_proximos_vencer': documentos_proximos_vencer,
+        'documentos_vencidos': documentos_vencidos,
+    }
+    return render(request, 'home.html', context)
+
+

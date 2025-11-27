@@ -2,6 +2,8 @@ from django.shortcuts import render, get_object_or_404, redirect
 from django.views.generic import ListView, DetailView, CreateView, UpdateView, DeleteView
 from django.urls import reverse_lazy
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.utils.decorators import method_decorator
 from django.forms import ModelForm
 from django import forms
 from django.utils import timezone
@@ -10,6 +12,7 @@ from django.db import transaction
 from .models import Viaje, ViajePasajero
 from core.models import Conductor, Lugar, Pasajero
 from flota.models import Bus
+from core.permissions import admin_required, usuario_or_admin_required
 
 
 class ViajeForm(ModelForm):
@@ -64,6 +67,7 @@ class ViajeForm(ModelForm):
 
 
 # Vistas para Viajes
+@method_decorator(usuario_or_admin_required, name='dispatch')
 class ViajeListView(ListView):
     model = Viaje
     template_name = 'viajes/viaje_list.html'
@@ -74,12 +78,14 @@ class ViajeListView(ListView):
         return Viaje.objects.all().order_by('-fecha_salida')
 
 
+@method_decorator(usuario_or_admin_required, name='dispatch')
 class ViajeDetailView(DetailView):
     model = Viaje
     template_name = 'viajes/viaje_detail.html'
     context_object_name = 'viaje'
 
 
+@method_decorator(usuario_or_admin_required, name='dispatch')
 class ViajeCreateView(CreateView):
     model = Viaje
     form_class = ViajeForm
@@ -94,6 +100,7 @@ class ViajeCreateView(CreateView):
         return super().form_valid(form)
 
 
+@method_decorator(admin_required, name='dispatch')
 class ViajeUpdateView(UpdateView):
     model = Viaje
     form_class = ViajeForm
@@ -108,6 +115,7 @@ class ViajeUpdateView(UpdateView):
         return super().form_valid(form)
 
 
+@method_decorator(admin_required, name='dispatch')
 class ViajeDeleteView(DeleteView):
     model = Viaje
     template_name = 'viajes/viaje_confirm_delete.html'
@@ -123,6 +131,7 @@ class ViajeDeleteView(DeleteView):
 
 
 # Vistas para manejar pasajeros en viajes
+@login_required(login_url='login')
 def viaje_pasajeros_view(request, pk):
     """
     Vista para mostrar y manejar pasajeros de un viaje específico.
@@ -139,6 +148,7 @@ def viaje_pasajeros_view(request, pk):
     return render(request, 'viajes/viaje_pasajeros.html', context)
 
 
+@login_required(login_url='login')
 def agregar_pasajero_viaje(request, pk):
     """
     Vista para agregar un pasajero a un viaje.
@@ -181,6 +191,7 @@ def agregar_pasajero_viaje(request, pk):
     return redirect('viajes:viaje_pasajeros', pk=pk)
 
 
+@login_required(login_url='login')
 def quitar_pasajero_viaje(request, pk, pasajero_pk):
     """
     Vista para quitar un pasajero de un viaje.
@@ -207,6 +218,7 @@ def quitar_pasajero_viaje(request, pk, pasajero_pk):
     return redirect('viajes:viaje_pasajeros', pk=pk)
 
 
+@login_required(login_url='login')
 def editar_pasajero_viaje(request, pk, pasajero_pk):
     """
     Vista para editar información de un pasajero en un viaje.
