@@ -85,7 +85,7 @@ WSGI_APPLICATION = 'sistema_flota.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.mysql',
-        'NAME': 'db_flota',
+        'NAME': 'prueba_3',
         'USER': 'root',
         'PASSWORD': '',
         'HOST': 'localhost',

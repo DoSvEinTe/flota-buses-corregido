@@ -9,8 +9,9 @@ python manage.py makemigrations
 python manage.py migrate
 
 echo.
-echo 2. Cargando datos de ejemplo...
-python manage.py cargar_datos_completos
+echo 2. Cargando datos iniciales (seed_data)...
+python manage.py seed_data
+python manage.py setup_auth
 
 echo.
 echo 3. Creando superusuario (opcional)...
